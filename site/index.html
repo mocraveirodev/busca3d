@@ -102,15 +102,24 @@
     border-radius: 6px; font: inherit; font-size: 13px; padding: 6px 12px; cursor: pointer;
   }
   ul.links { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
-  ul.links a {
-    display: flex; align-items: baseline; justify-content: space-between; gap: 10px;
-    padding: 10px 12px; border: 1px solid var(--border); border-radius: 8px;
-    color: var(--text); text-decoration: none; background: var(--bg);
-  }
-  ul.links a:hover { border-color: var(--pink); }
   ul.links .site { font-weight: 700; }
   ul.links .site::before { content: "→ "; color: var(--pink); }
   ul.links .note { color: var(--muted); font-size: 12px; text-align: right; }
+  ul.links li.row {
+    display: flex; align-items: center; justify-content: space-between; gap: 12px;
+    padding: 8px 8px 8px 12px; border: 1px solid var(--border); border-radius: 8px; background: var(--bg);
+  }
+  ul.links li.row:hover { border-color: var(--pink); }
+  ul.links .info { display: flex; flex-direction: column; min-width: 0; }
+  ul.links .info .note { text-align: left; }
+  ul.links .actions { display: flex; gap: 6px; flex-shrink: 0; }
+  ul.links a.lang {
+    display: inline-block; padding: 6px 12px; border: 1px solid var(--pink); border-radius: 6px;
+    color: var(--pink); background: var(--pink-soft); font-weight: 700; font-size: 13px; text-decoration: none;
+  }
+  ul.links a.lang:hover { background: var(--pink); color: #fff; }
+  .open-btns { display: flex; gap: 6px; flex-wrap: wrap; }
+  button.ghost.small { font-size: 12px; padding: 6px 10px; }
   .empty { color: var(--muted); font-size: 13px; }
   .tip { margin-top: 22px; font-size: 12px; color: var(--muted); border-top: 1px solid var(--border); padding-top: 14px; }
   .tip code { color: var(--pink); }
@@ -141,15 +150,15 @@
         </div>
 
         <label class="toggle">
-          <input type="checkbox" id="useEn"> buscar com o termo em inglês
+          <input type="checkbox" id="useEn"> buscar também em inglês
         </label>
         <div class="en-row" id="enRow" hidden>
-          <label class="field" for="qEn">termo em inglês (confira e ajuste se precisar)</label>
+          <label class="field" for="qEn">termo em inglês</label>
           <div class="input-row">
             <span class="caret" aria-hidden="true">en</span>
             <input type="text" id="qEn" autocomplete="off" placeholder="agamemnon helmet">
           </div>
-          <div class="hint">A tradução é só um palpite com palavras comuns de impressão 3D. Edite à vontade.</div>
+          <div class="hint" id="enHint"></div>
         </div>
 
         <fieldset>
@@ -161,7 +170,11 @@
       <section class="results" aria-live="polite">
         <div class="results-head">
           <span class="out" id="status"></span>
-          <button class="ghost" id="openAll" type="button" hidden>abrir todos em abas</button>
+          <div class="open-btns">
+            <button class="ghost small" id="openEn" type="button" hidden>só EN</button>
+            <button class="ghost small" id="openPt" type="button" hidden>só PT</button>
+            <button class="ghost" id="openAll" type="button" hidden>abrir todos em abas</button>
+          </div>
         </div>
         <ul class="links" id="links"></ul>
       </section>
@@ -255,6 +268,8 @@
   var linksEl = document.getElementById("links");
   var statusEl = document.getElementById("status");
   var openAllBtn = document.getElementById("openAll");
+  var openEnBtn = document.getElementById("openEn");
+  var openPtBtn = document.getElementById("openPt");
   var themeBtn = document.getElementById("themeBtn");
 
   // Tema
@@ -293,61 +308,141 @@
   useEn.checked = load("busca3d-en", false);
   enRow.hidden = !useEn.checked;
   var enEdited = false;
+  var enHint = document.getElementById("enHint");
+  var translateTimer = null;
+  var translateSeq = 0;
+  var lastTranslated = "";
+
+  function setHint(text) { enHint.textContent = text; }
+
+  // Tradução: API gratuita do MyMemory (sem chave), com o glossário como reserva.
+  function translate(text) {
+    var term = text.trim();
+    if (!term) { qEn.value = ""; setHint(""); return Promise.resolve(); }
+    if (term === lastTranslated && qEn.value) return Promise.resolve();
+    var seq = ++translateSeq;
+    setHint("traduzindo…");
+    var url = "https://api.mymemory.translated.net/get?q=" + encodeURIComponent(term) + "&langpair=pt-BR|en";
+    var ctrl = window.AbortController ? new AbortController() : null;
+    var timeout = setTimeout(function () { if (ctrl) ctrl.abort(); }, 5000);
+    return fetch(url, ctrl ? { signal: ctrl.signal } : {})
+      .then(function (r) { if (!r.ok) throw new Error("http " + r.status); return r.json(); })
+      .then(function (data) {
+        var t = data && data.responseData && data.responseData.translatedText;
+        if (!t || data.responseStatus !== 200 || /MYMEMORY WARNING|QUERY LENGTH/i.test(t)) throw new Error("sem tradução");
+        t = t.toLowerCase().replace(/[.!?]+$/, "").trim();
+        return { text: t, src: "tradução automática" };
+      })
+      .catch(function () { return { text: guessEnglish(term), src: "glossário (tradução automática indisponível)" }; })
+      .then(function (res) {
+        clearTimeout(timeout);
+        if (seq !== translateSeq || enEdited) return;
+        lastTranslated = term;
+        qEn.value = res.text;
+        setHint(res.src + " · confira e edite à vontade");
+        if (linksEl.children.length) render();
+      });
+  }
+
+  function scheduleTranslate() {
+    if (!useEn.checked || enEdited) return;
+    clearTimeout(translateTimer);
+    translateTimer = setTimeout(function () { translate(q.value); }, 450);
+  }
+
   useEn.addEventListener("change", function () {
     enRow.hidden = !useEn.checked;
     save("busca3d-en", useEn.checked);
-    if (useEn.checked && !enEdited) qEn.value = guessEnglish(q.value);
-    if (currentTerm()) render();
+    if (useEn.checked && !enEdited) translate(q.value);
+    if (q.value.trim()) render();
   });
   q.addEventListener("input", function () {
-    if (useEn.checked && !enEdited) qEn.value = guessEnglish(q.value);
+    enEdited = false;
+    scheduleTranslate();
   });
-  qEn.addEventListener("input", function () { enEdited = qEn.value.trim() !== ""; });
+  qEn.addEventListener("input", function () {
+    enEdited = qEn.value.trim() !== "";
+    setHint(enEdited ? "editado por você" : "");
+    if (linksEl.children.length) render();
+  });
 
-  function currentTerm() {
-    var t = useEn.checked && qEn.value.trim() ? qEn.value.trim() : q.value.trim();
-    return t;
+  function terms() {
+    var pt = q.value.trim();
+    var en = useEn.checked ? qEn.value.trim() : "";
+    if (en && en.toLowerCase() === pt.toLowerCase()) en = "";
+    return { pt: pt, en: en };
+  }
+  function currentTerm() { return q.value.trim(); }
+
+  var urlsPt = [];
+  var urlsEn = [];
+
+  function makeLink(href, text, cls) {
+    var a = document.createElement("a");
+    a.href = href;
+    a.target = "_blank";
+    a.rel = "noopener noreferrer";
+    a.className = cls;
+    a.textContent = text;
+    return a;
   }
 
-  var currentUrls = [];
-
   function render() {
-    var term = currentTerm();
+    var t = terms();
     linksEl.innerHTML = "";
-    currentUrls = [];
-    if (!term) {
-      statusEl.textContent = "";
-      openAllBtn.hidden = true;
-      return;
-    }
+    urlsPt = [];
+    urlsEn = [];
+    openAllBtn.hidden = true;
+    openEnBtn.hidden = true;
+    openPtBtn.hidden = true;
+    if (!t.pt) { statusEl.textContent = ""; return; }
     var active = SITES.filter(function (s) { return enabled.indexOf(s.id) !== -1; });
     if (!active.length) {
       statusEl.textContent = "";
       linksEl.innerHTML = '<li class="empty">Marque pelo menos um site.</li>';
-      openAllBtn.hidden = true;
       return;
     }
+    var both = !!t.en;
     active.forEach(function (s) {
-      var url = s.url(term);
-      currentUrls.push(url);
       var li = document.createElement("li");
-      var a = document.createElement("a");
-      a.href = url;
-      a.target = "_blank";
-      a.rel = "noopener noreferrer";
+      li.className = "row";
+      var info = document.createElement("div");
+      info.className = "info";
       var name = document.createElement("span");
       name.className = "site";
       name.textContent = s.name;
       var note = document.createElement("span");
       note.className = "note";
       note.textContent = s.note;
-      a.appendChild(name);
-      a.appendChild(note);
-      li.appendChild(a);
+      info.appendChild(name);
+      info.appendChild(note);
+      var actions = document.createElement("div");
+      actions.className = "actions";
+      var ptUrl = s.url(t.pt);
+      urlsPt.push(ptUrl);
+      if (both) {
+        var enUrl = s.url(t.en);
+        urlsEn.push(enUrl);
+        actions.appendChild(makeLink(enUrl, "EN", "lang"));
+        actions.appendChild(makeLink(ptUrl, "PT", "lang"));
+      } else {
+        actions.appendChild(makeLink(ptUrl, "abrir", "lang"));
+      }
+      li.appendChild(info);
+      li.appendChild(actions);
       linksEl.appendChild(li);
     });
-    statusEl.textContent = "✓ " + active.length + " buscas prontas para \"" + term + "\"";
-    openAllBtn.hidden = false;
+    if (both) {
+      statusEl.textContent = "✓ " + active.length + " sites · EN \"" + t.en + "\" + PT \"" + t.pt + "\"";
+      openEnBtn.hidden = false;
+      openPtBtn.hidden = false;
+      openAllBtn.hidden = false;
+      openAllBtn.textContent = "abrir todos (EN + PT)";
+    } else {
+      statusEl.textContent = "✓ " + active.length + " buscas prontas para \"" + t.pt + "\"";
+      openAllBtn.hidden = false;
+      openAllBtn.textContent = "abrir todos em abas";
+    }
   }
 
   form.addEventListener("submit", function (e) {
@@ -361,22 +456,25 @@
     } catch (err) { /* ignora */ }
   });
 
-  openAllBtn.addEventListener("click", function () {
+  function openMany(list) {
     var blocked = false;
-    currentUrls.forEach(function (url) {
+    list.forEach(function (url) {
       var w = window.open(url, "_blank", "noopener");
       if (!w) blocked = true;
     });
     if (blocked) statusEl.textContent = "O navegador bloqueou algumas abas. Permita pop-ups para este site e tente de novo.";
-  });
+  }
+  openAllBtn.addEventListener("click", function () { openMany(urlsEn.concat(urlsPt)); });
+  openEnBtn.addEventListener("click", function () { openMany(urlsEn); });
+  openPtBtn.addEventListener("click", function () { openMany(urlsPt); });
 
   // ?q= na URL
   try {
     var initial = new URLSearchParams(window.location.search).get("q");
     if (initial) {
       q.value = initial;
-      if (useEn.checked) qEn.value = guessEnglish(initial);
       render();
+      if (useEn.checked) translate(initial);
     }
   } catch (err) { /* ignora */ }
 })();

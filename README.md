@@ -3,7 +3,7 @@
 Busca de modelos 3D em vários repositórios de uma vez: você digita um termo e recebe os links de busca prontos para MakerWorld, Printables, Thingiverse, Cults3D, MyMiniFactory, Thangs, Yeggi, STLFinder e Google (com filtro `site:`).
 
 - Página estática, um único `index.html`, sem dependências
-- Opção de buscar com o termo em inglês (glossário simples de termos de impressão 3D, editável)
+- Busca também em inglês: tradução automática (API gratuita do MyMemory, com glossário de reserva) e links EN + PT para cada site
 - Escolha de sites e tema claro/escuro salvos no navegador
 - Busca direto pela URL: `?q=agamemnon+helmet` (dá pra cadastrar como mecanismo de pesquisa no navegador com `?q=%s`)
 
