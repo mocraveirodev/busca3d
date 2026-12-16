@@ -1,0 +1,9 @@
+services:
+  busca3d:
+    image: nginx:alpine
+    container_name: busca3d
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:8081:80"
+    volumes:
+      - ./site:/usr/share/nginx/html:ro,Z

@@ -1,0 +1,385 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>busca3d — mocraveirodev</title>
+<meta name="description" content="Busca de modelos 3D em vários sites de uma vez: MakerWorld, Printables, Thingiverse, Cults3D e mais.">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🧊</text></svg>">
+<style>
+  :root {
+    --bg: #0f0d12;
+    --panel: #18151d;
+    --border: #2c2633;
+    --text: #e8e3ee;
+    --muted: #9a90a6;
+    --pink: #ff5fa2;
+    --pink-soft: rgba(255, 95, 162, 0.12);
+    --green: #7ee2a8;
+    --focus: #ffd1e6;
+  }
+  [data-theme="light"] {
+    --bg: #fbf7fa;
+    --panel: #ffffff;
+    --border: #eadbe4;
+    --text: #231b28;
+    --muted: #6d6175;
+    --pink: #d61f72;
+    --pink-soft: rgba(214, 31, 114, 0.08);
+    --green: #12804a;
+    --focus: #d61f72;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; }
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: ui-monospace, "JetBrains Mono", "Fira Code", Menlo, Consolas, monospace;
+    font-size: 15px;
+    line-height: 1.55;
+    min-height: 100vh;
+    display: flex;
+    justify-content: center;
+    padding: 32px 16px 48px;
+  }
+  main { width: 100%; max-width: 760px; }
+  .window {
+    background: var(--panel);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    overflow: hidden;
+  }
+  .titlebar {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 10px 14px;
+    border-bottom: 1px solid var(--border);
+    color: var(--muted);
+    font-size: 13px;
+  }
+  .dot { width: 11px; height: 11px; border-radius: 50%; background: var(--border); }
+  .dot.p { background: var(--pink); }
+  .titlebar .name { flex: 1; text-align: center; }
+  .theme-btn {
+    background: none; border: 1px solid var(--border); color: var(--muted);
+    border-radius: 6px; padding: 2px 8px; font: inherit; font-size: 12px; cursor: pointer;
+  }
+  .content { padding: 22px 22px 26px; }
+  h1 { font-size: 20px; margin: 0 0 4px; font-weight: 700; }
+  h1 .prompt { color: var(--pink); }
+  .sub { color: var(--muted); margin: 0 0 20px; font-size: 13px; }
+  label.field { display: block; font-size: 13px; color: var(--muted); margin-bottom: 6px; }
+  .input-row {
+    display: flex; align-items: center; gap: 8px;
+    border: 1px solid var(--border); border-radius: 8px; padding: 4px 4px 4px 12px;
+    background: var(--bg);
+  }
+  .input-row:focus-within { border-color: var(--pink); }
+  .input-row .caret { color: var(--pink); font-weight: 700; }
+  input[type="text"] {
+    flex: 1; min-width: 0; background: none; border: 0; color: var(--text);
+    font: inherit; font-size: 16px; padding: 8px 0; outline: none;
+  }
+  button.primary {
+    background: var(--pink); color: #fff; border: 0; border-radius: 6px;
+    font: inherit; font-weight: 700; padding: 9px 14px; cursor: pointer;
+  }
+  button.primary:hover { filter: brightness(1.08); }
+  .en-row { margin-top: 14px; }
+  .en-row .hint { font-size: 12px; color: var(--muted); margin-top: 6px; }
+  .toggle { display: inline-flex; align-items: center; gap: 8px; cursor: pointer; font-size: 13px; margin-top: 14px; }
+  fieldset { border: 1px dashed var(--border); border-radius: 8px; margin: 18px 0 0; padding: 10px 14px 12px; }
+  legend { color: var(--muted); font-size: 12px; padding: 0 6px; }
+  .sites { display: grid; grid-template-columns: repeat(auto-fill, minmax(160px, 1fr)); gap: 4px 12px; }
+  .sites label { display: flex; align-items: center; gap: 8px; font-size: 13px; cursor: pointer; padding: 3px 0; }
+  input[type="checkbox"] { accent-color: var(--pink); width: 15px; height: 15px; }
+  .results { margin-top: 22px; }
+  .results-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; margin-bottom: 10px; }
+  .results-head .out { color: var(--green); font-size: 13px; }
+  button.ghost {
+    background: var(--pink-soft); color: var(--pink); border: 1px solid var(--pink);
+    border-radius: 6px; font: inherit; font-size: 13px; padding: 6px 12px; cursor: pointer;
+  }
+  ul.links { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
+  ul.links a {
+    display: flex; align-items: baseline; justify-content: space-between; gap: 10px;
+    padding: 10px 12px; border: 1px solid var(--border); border-radius: 8px;
+    color: var(--text); text-decoration: none; background: var(--bg);
+  }
+  ul.links a:hover { border-color: var(--pink); }
+  ul.links .site { font-weight: 700; }
+  ul.links .site::before { content: "→ "; color: var(--pink); }
+  ul.links .note { color: var(--muted); font-size: 12px; text-align: right; }
+  .empty { color: var(--muted); font-size: 13px; }
+  .tip { margin-top: 22px; font-size: 12px; color: var(--muted); border-top: 1px solid var(--border); padding-top: 14px; }
+  .tip code { color: var(--pink); }
+  :focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+  footer { text-align: center; font-size: 12px; color: var(--muted); margin-top: 16px; }
+  footer a { color: var(--pink); }
+  .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
+</style>
+</head>
+<body>
+<main>
+  <div class="window">
+    <div class="titlebar">
+      <span class="dot p"></span><span class="dot"></span><span class="dot"></span>
+      <span class="name">~/busca3d</span>
+      <button class="theme-btn" id="themeBtn" type="button" aria-label="Alternar tema claro/escuro">☾ tema</button>
+    </div>
+    <div class="content">
+      <h1><span class="prompt">$</span> busca3d</h1>
+      <p class="sub">Um termo, todos os repositórios de modelos 3D.</p>
+
+      <form id="form" role="search">
+        <label class="field" for="q">o que você quer imprimir?</label>
+        <div class="input-row">
+          <span class="caret" aria-hidden="true">&gt;</span>
+          <input type="text" id="q" name="q" autocomplete="off" placeholder="capacete agamemnon" autofocus>
+          <button class="primary" type="submit">buscar</button>
+        </div>
+
+        <label class="toggle">
+          <input type="checkbox" id="useEn"> buscar com o termo em inglês
+        </label>
+        <div class="en-row" id="enRow" hidden>
+          <label class="field" for="qEn">termo em inglês (confira e ajuste se precisar)</label>
+          <div class="input-row">
+            <span class="caret" aria-hidden="true">en</span>
+            <input type="text" id="qEn" autocomplete="off" placeholder="agamemnon helmet">
+          </div>
+          <div class="hint">A tradução é só um palpite com palavras comuns de impressão 3D. Edite à vontade.</div>
+        </div>
+
+        <fieldset>
+          <legend>sites</legend>
+          <div class="sites" id="sites"></div>
+        </fieldset>
+      </form>
+
+      <section class="results" aria-live="polite">
+        <div class="results-head">
+          <span class="out" id="status"></span>
+          <button class="ghost" id="openAll" type="button" hidden>abrir todos em abas</button>
+        </div>
+        <ul class="links" id="links"></ul>
+      </section>
+
+      <div class="tip">
+        Dica: dá pra buscar direto pela URL: <code>?q=agamemnon+helmet</code>. No Chrome, adicione como mecanismo de pesquisa em Configurações → Mecanismos de pesquisa usando <code>?q=%s</code>.
+      </div>
+    </div>
+  </div>
+  <footer>feito por <a href="https://mocraveirodev.com">@mocraveirodev</a></footer>
+</main>
+
+<script>
+(function () {
+  "use strict";
+
+  var SITES = [
+    { id: "makerworld", name: "MakerWorld", note: ".3mf pronto p/ Bambu", url: function (q) { return "https://makerworld.com/en/search/models?keyword=" + encodeURIComponent(q); } },
+    { id: "printables", name: "Printables", note: "Prusa", url: function (q) { return "https://www.printables.com/search/models?q=" + encodeURIComponent(q); } },
+    { id: "thingiverse", name: "Thingiverse", note: "maior acervo", url: function (q) { return "https://www.thingiverse.com/search?q=" + encodeURIComponent(q) + "&type=things"; } },
+    { id: "cults", name: "Cults3D", note: "cosplay e props", url: function (q) { return "https://cults3d.com/en/search?q=" + encodeURIComponent(q); } },
+    { id: "mmf", name: "MyMiniFactory", note: "minis e cosplay", url: function (q) { return "https://www.myminifactory.com/search/?query=" + encodeURIComponent(q); } },
+    { id: "thangs", name: "Thangs", note: "buscador", url: function (q) { return "https://thangs.com/search/" + encodeURIComponent(q) + "?scope=all"; } },
+    { id: "yeggi", name: "Yeggi", note: "buscador", url: function (q) { return "https://www.yeggi.com/q/" + encodeURIComponent(q).replace(/%20/g, "+") + "/"; } },
+    { id: "stlfinder", name: "STLFinder", note: "buscador", url: function (q) { return "https://www.stlfinder.com/3dmodels/" + encodeURIComponent(q).replace(/%20/g, "-") + "/"; } },
+    { id: "google", name: "Google (todos)", note: "filtro site:", url: function (q) {
+        var filter = ["makerworld.com", "printables.com", "thingiverse.com", "cults3d.com", "myminifactory.com", "thangs.com"]
+          .map(function (d) { return "site:" + d; }).join(" OR ");
+        return "https://www.google.com/search?q=" + encodeURIComponent(q + " (" + filter + ")");
+    } }
+  ];
+
+  // Glossário pt -> en com termos comuns de impressão 3D (frases primeiro).
+  var GLOSSARY = [
+    ["suporte de celular", "phone stand"], ["suporte de fone", "headphone stand"], ["porta canetas", "pen holder"],
+    ["porta-canetas", "pen holder"], ["porta treco", "desk organizer"], ["porta chaves", "key holder"],
+    ["porta-chaves", "key holder"], ["vaso de planta", "planter"], ["controle remoto", "remote control"],
+    ["capacete", "helmet"], ["máscara", "mask"], ["mascara", "mask"], ["espada", "sword"], ["escudo", "shield"],
+    ["armadura", "armor"], ["coroa", "crown"], ["miniatura", "miniature"], ["boneco", "figure"], ["estátua", "statue"],
+    ["busto", "bust"], ["dragão", "dragon"], ["dragao", "dragon"], ["gato", "cat"], ["cachorro", "dog"],
+    ["suporte", "holder"], ["organizador", "organizer"], ["caixa", "box"], ["gaveta", "drawer"], ["tampa", "lid"],
+    ["chaveiro", "keychain"], ["gancho", "hook"], ["vaso", "vase"], ["luminária", "lamp"], ["luminaria", "lamp"],
+    ["abajur", "lamp shade"], ["copo", "cup"], ["porta", "holder"], ["engrenagem", "gear"], ["dobradiça", "hinge"],
+    ["dobradica", "hinge"], ["parafuso", "screw"], ["peça", "part"], ["peca", "part"], ["articulado", "articulated"],
+    ["flexível", "flexi"], ["flexivel", "flexi"], ["brinquedo", "toy"], ["jogo", "game"], ["tabuleiro", "board"],
+    ["dado", "dice"], ["cartas", "cards"], ["controle", "controller"], ["fone", "headphone"], ["celular", "phone"],
+    ["teclado", "keyboard"], ["mesa", "desk"], ["parede", "wall"], ["cozinha", "kitchen"], ["banheiro", "bathroom"],
+    ["ferramenta", "tool"], ["filamento", "filament"], ["carretel", "spool"], ["patins", "roller skate"],
+    ["rodinha", "wheel"], ["roda", "wheel"], ["energético", "energy drink"], ["energetico", "energy drink"],
+    ["lata", "can"], ["garrafa", "bottle"], ["placa", "sign"], ["letreiro", "sign"], ["logo", "logo"],
+    ["para", ""], ["de", ""], ["do", ""], ["da", ""], ["dos", ""], ["das", ""], ["com", "with"], ["e", ""]
+  ];
+
+  function escapeRe(s) { return s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"); }
+
+  function guessEnglish(text) {
+    var clean = text.toLowerCase().trim().replace(/\s+/g, " ");
+    var isPhrase = GLOSSARY.some(function (p) { return p[0] === clean; });
+    // "organizador de gaveta" -> "drawer organizer"
+    var m = clean.match(/^(\S+) (de|do|da|para) (\S+)$/);
+    if (m && !isPhrase) return (guessEnglish(m[3]) + " " + guessEnglish(m[1])).trim();
+    var out = " " + clean + " ";
+    GLOSSARY.forEach(function (pair) {
+      var re = new RegExp("(\\s)" + escapeRe(pair[0]) + "(?=\\s)", "g");
+      out = out.replace(re, pair[1] ? "$1" + pair[1] : "$1");
+    });
+    out = out.replace(/\s+/g, " ").trim();
+    // Em inglês o substantivo costuma vir por último: "capacete agamemnon" -> "agamemnon helmet".
+    var words = out.split(" ");
+    var nouns = GLOSSARY.map(function (p) { return p[1]; }).join(" ").split(" ").filter(Boolean);
+    if (!isPhrase && words.length === 2 && nouns.indexOf(words[0]) !== -1 && nouns.indexOf(words[1]) === -1) {
+      out = words[1] + " " + words[0];
+    }
+    return out;
+  }
+
+  // Armazenamento com proteção (alguns navegadores bloqueiam localStorage).
+  function load(key, fallback) {
+    try { var v = localStorage.getItem(key); return v === null ? fallback : JSON.parse(v); } catch (e) { return fallback; }
+  }
+  function save(key, value) {
+    try { localStorage.setItem(key, JSON.stringify(value)); } catch (e) { /* ignora */ }
+  }
+
+  var form = document.getElementById("form");
+  var q = document.getElementById("q");
+  var qEn = document.getElementById("qEn");
+  var useEn = document.getElementById("useEn");
+  var enRow = document.getElementById("enRow");
+  var sitesBox = document.getElementById("sites");
+  var linksEl = document.getElementById("links");
+  var statusEl = document.getElementById("status");
+  var openAllBtn = document.getElementById("openAll");
+  var themeBtn = document.getElementById("themeBtn");
+
+  // Tema
+  var prefersLight = window.matchMedia && window.matchMedia("(prefers-color-scheme: light)").matches;
+  var theme = load("busca3d-theme", prefersLight ? "light" : "dark");
+  function applyTheme() {
+    document.documentElement.setAttribute("data-theme", theme);
+    themeBtn.textContent = theme === "light" ? "☾ escuro" : "☀ claro";
+  }
+  applyTheme();
+  themeBtn.addEventListener("click", function () {
+    theme = theme === "light" ? "dark" : "light";
+    save("busca3d-theme", theme);
+    applyTheme();
+  });
+
+  // Sites marcados
+  var enabled = load("busca3d-sites", SITES.map(function (s) { return s.id; }));
+  SITES.forEach(function (s) {
+    var label = document.createElement("label");
+    var cb = document.createElement("input");
+    cb.type = "checkbox";
+    cb.value = s.id;
+    cb.checked = enabled.indexOf(s.id) !== -1;
+    cb.addEventListener("change", function () {
+      enabled = Array.prototype.slice.call(sitesBox.querySelectorAll("input:checked")).map(function (i) { return i.value; });
+      save("busca3d-sites", enabled);
+      if (currentTerm()) render();
+    });
+    label.appendChild(cb);
+    label.appendChild(document.createTextNode(s.name));
+    sitesBox.appendChild(label);
+  });
+
+  // Inglês
+  useEn.checked = load("busca3d-en", false);
+  enRow.hidden = !useEn.checked;
+  var enEdited = false;
+  useEn.addEventListener("change", function () {
+    enRow.hidden = !useEn.checked;
+    save("busca3d-en", useEn.checked);
+    if (useEn.checked && !enEdited) qEn.value = guessEnglish(q.value);
+    if (currentTerm()) render();
+  });
+  q.addEventListener("input", function () {
+    if (useEn.checked && !enEdited) qEn.value = guessEnglish(q.value);
+  });
+  qEn.addEventListener("input", function () { enEdited = qEn.value.trim() !== ""; });
+
+  function currentTerm() {
+    var t = useEn.checked && qEn.value.trim() ? qEn.value.trim() : q.value.trim();
+    return t;
+  }
+
+  var currentUrls = [];
+
+  function render() {
+    var term = currentTerm();
+    linksEl.innerHTML = "";
+    currentUrls = [];
+    if (!term) {
+      statusEl.textContent = "";
+      openAllBtn.hidden = true;
+      return;
+    }
+    var active = SITES.filter(function (s) { return enabled.indexOf(s.id) !== -1; });
+    if (!active.length) {
+      statusEl.textContent = "";
+      linksEl.innerHTML = '<li class="empty">Marque pelo menos um site.</li>';
+      openAllBtn.hidden = true;
+      return;
+    }
+    active.forEach(function (s) {
+      var url = s.url(term);
+      currentUrls.push(url);
+      var li = document.createElement("li");
+      var a = document.createElement("a");
+      a.href = url;
+      a.target = "_blank";
+      a.rel = "noopener noreferrer";
+      var name = document.createElement("span");
+      name.className = "site";
+      name.textContent = s.name;
+      var note = document.createElement("span");
+      note.className = "note";
+      note.textContent = s.note;
+      a.appendChild(name);
+      a.appendChild(note);
+      li.appendChild(a);
+      linksEl.appendChild(li);
+    });
+    statusEl.textContent = "✓ " + active.length + " buscas prontas para \"" + term + "\"";
+    openAllBtn.hidden = false;
+  }
+
+  form.addEventListener("submit", function (e) {
+    e.preventDefault();
+    render();
+    var term = q.value.trim();
+    try {
+      var u = new URL(window.location.href);
+      if (term) u.searchParams.set("q", term); else u.searchParams.delete("q");
+      history.replaceState(null, "", u.toString());
+    } catch (err) { /* ignora */ }
+  });
+
+  openAllBtn.addEventListener("click", function () {
+    var blocked = false;
+    currentUrls.forEach(function (url) {
+      var w = window.open(url, "_blank", "noopener");
+      if (!w) blocked = true;
+    });
+    if (blocked) statusEl.textContent = "O navegador bloqueou algumas abas. Permita pop-ups para este site e tente de novo.";
+  });
+
+  // ?q= na URL
+  try {
+    var initial = new URLSearchParams(window.location.search).get("q");
+    if (initial) {
+      q.value = initial;
+      if (useEn.checked) qEn.value = guessEnglish(initial);
+      render();
+    }
+  } catch (err) { /* ignora */ }
+})();
+</script>
+</body>
+</html>
