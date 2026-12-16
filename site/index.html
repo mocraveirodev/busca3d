@@ -459,10 +459,13 @@
   function openMany(list) {
     var blocked = false;
     list.forEach(function (url) {
-      var w = window.open(url, "_blank", "noopener");
-      if (!w) blocked = true;
+      // Sem "noopener" na chamada: com ele o window.open sempre retorna null e não dá pra saber se foi bloqueado.
+      var w = window.open(url, "_blank");
+      if (w) { try { w.opener = null; } catch (e) { /* ignora */ } } else { blocked = true; }
     });
-    if (blocked) statusEl.textContent = "O navegador bloqueou algumas abas. Permita pop-ups para este site e tente de novo.";
+    if (blocked) {
+      statusEl.textContent = "⚠ O navegador bloqueou as outras abas. Clique no ícone de pop-up bloqueado na barra de endereço, escolha \"Sempre permitir\" e tente de novo.";
+    }
   }
   openAllBtn.addEventListener("click", function () { openMany(urlsEn.concat(urlsPt)); });
   openEnBtn.addEventListener("click", function () { openMany(urlsEn); });
