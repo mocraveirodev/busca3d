@@ -13,12 +13,12 @@ Abra `site/index.html` no navegador, ou:
 
 ```bash
 docker compose up -d
-# http://127.0.0.1:8081
+# http://127.0.0.1:8090
 ```
 
 ## Deploy na VPS
 
-Arquitetura: nginx do host como proxy de entrada, container escutando só em `127.0.0.1:8081`.
+Arquitetura: nginx do host como proxy de entrada, container escutando só em `127.0.0.1:8090`.
 
 1. DNS: registro A `busca3d` → IP da VPS
 2. Na VPS:
