@@ -1,6 +1,6 @@
 # busca3d
 
-Busca de modelos 3D em vários repositórios de uma vez: você digita um termo e recebe os links de busca prontos para MakerWorld, Printables, Thingiverse, Cults3D, MyMiniFactory, Mafagrafos, Thangs, Yeggi, STLFinder e Google (com filtro `site:`).
+Busca de modelos 3D em vários repositórios de uma vez: você digita um termo e recebe os links de busca prontos para MakerWorld, Printables, Thingiverse, Cults3D, MyMiniFactory, Mafagrafos, Creality Cloud, Thangs, Yeggi, STLFinder e Google (com filtro `site:`).
 
 - Página estática, um único `index.html`, sem dependências
 - Busca também em inglês: tradução automática (API gratuita do MyMemory, com glossário de reserva) e links EN + PT para cada site

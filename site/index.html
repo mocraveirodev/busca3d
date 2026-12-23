@@ -198,11 +198,12 @@
     { id: "cults", name: "Cults3D", note: "cosplay e props", url: function (q) { return "https://cults3d.com/en/search?q=" + encodeURIComponent(q); } },
     { id: "mmf", name: "MyMiniFactory", note: "minis e cosplay", url: function (q) { return "https://www.myminifactory.com/search/?query=" + encodeURIComponent(q); } },
     { id: "mafagrafos", name: "Mafagrafos", note: "personalizáveis · BR", url: function (q) { return "https://mafagrafos.com/?q=" + encodeURIComponent(q); } },
+    { id: "creality", name: "Creality Cloud", note: "comunidade Creality", url: function (q) { return "https://www.crealitycloud.com/pt-BR/search/models?q=" + encodeURIComponent(q) + "&search_type=1"; } },
     { id: "thangs", name: "Thangs", note: "buscador", url: function (q) { return "https://thangs.com/search/" + encodeURIComponent(q) + "?scope=all"; } },
     { id: "yeggi", name: "Yeggi", note: "buscador", url: function (q) { return "https://www.yeggi.com/q/" + encodeURIComponent(q).replace(/%20/g, "+") + "/"; } },
     { id: "stlfinder", name: "STLFinder", note: "buscador", url: function (q) { return "https://www.stlfinder.com/3dmodels/" + encodeURIComponent(q).replace(/%20/g, "-") + "/"; } },
     { id: "google", name: "Google (todos)", note: "filtro site:", url: function (q) {
-        var filter = ["makerworld.com", "printables.com", "thingiverse.com", "cults3d.com", "myminifactory.com", "mafagrafos.com", "thangs.com"]
+        var filter = ["makerworld.com", "printables.com", "thingiverse.com", "cults3d.com", "myminifactory.com", "mafagrafos.com", "crealitycloud.com", "thangs.com"]
           .map(function (d) { return "site:" + d; }).join(" OR ");
         return "https://www.google.com/search?q=" + encodeURIComponent(q + " (" + filter + ")");
     } }
